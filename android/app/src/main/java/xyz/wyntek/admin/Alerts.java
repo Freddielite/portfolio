@@ -42,11 +42,13 @@ final class Alerts {
     static final String CH_DEPLOYS = "deploys";
     static final String CH_SENDS = "sends";
     static final String CH_RUNS = "runs";
+    static final String CH_PUSHES = "pushes";
 
     static final int ID_SUBSCRIBERS = 2000;
     static final int ID_DEPLOY = 3000;
     static final int ID_SENDS = 5000; // plus a number from the post, so each stuck post has its own
     static final int ID_RUNS = 6100; // plus a number from the repo, so each repo has its own
+    static final int ID_PUSHES = 8100; // plus a number from the repo: "running" is replaced by "passed"
     static final int ID_TEST = 4000;
     static final int ID_OFF = 4001;
 
@@ -62,7 +64,7 @@ final class Alerts {
     }
 
     /** Turns alerts on. The first check only notes how things are, so nothing old is announced. */
-    static void enable(Context c, String base, String id, String token, boolean health, boolean subscribers, boolean deploys, boolean sends, boolean runs) {
+    static void enable(Context c, String base, String id, String token, boolean health, boolean subscribers, boolean deploys, boolean sends, boolean runs, boolean pushes) {
         prefs(c).edit()
             .clear()
             .putString("base", base)
@@ -73,19 +75,21 @@ final class Alerts {
             .putBoolean("deploys", deploys)
             .putBoolean("sends", sends)
             .putBoolean("runs", runs)
+            .putBoolean("pushes", pushes)
             .apply();
         createChannels(c);
         schedule(c);
         checkNow(c);
     }
 
-    static void setKinds(Context c, Boolean health, Boolean subscribers, Boolean deploys, Boolean sends, Boolean runs) {
+    static void setKinds(Context c, Boolean health, Boolean subscribers, Boolean deploys, Boolean sends, Boolean runs, Boolean pushes) {
         SharedPreferences.Editor e = prefs(c).edit();
         if (health != null) e.putBoolean("health", health);
         if (subscribers != null) e.putBoolean("subscribers", subscribers);
         if (deploys != null) e.putBoolean("deploys", deploys);
         if (sends != null) e.putBoolean("sends", sends);
         if (runs != null) e.putBoolean("runs", runs);
+        if (pushes != null) e.putBoolean("pushes", pushes);
         e.apply();
     }
 
@@ -123,6 +127,7 @@ final class Alerts {
         nm.createNotificationChannel(channel(c, CH_DEPLOYS, R.string.channel_deploys, R.string.channel_deploys_desc, NotificationManager.IMPORTANCE_LOW));
         nm.createNotificationChannel(channel(c, CH_SENDS, R.string.channel_sends, R.string.channel_sends_desc, NotificationManager.IMPORTANCE_HIGH));
         nm.createNotificationChannel(channel(c, CH_RUNS, R.string.channel_runs, R.string.channel_runs_desc, NotificationManager.IMPORTANCE_HIGH));
+        nm.createNotificationChannel(channel(c, CH_PUSHES, R.string.channel_pushes, R.string.channel_pushes_desc, NotificationManager.IMPORTANCE_LOW));
     }
 
     @RequiresApi(26)
@@ -172,6 +177,15 @@ final class Alerts {
             NotificationManagerCompat.from(c).notify(id, b.build());
         } catch (SecurityException ignored) {
             // notifications were switched off between the check and now
+        }
+    }
+
+    /** Removes a notification that no longer applies (a "running" notice once the push has failed). */
+    static void cancel(Context c, int id) {
+        try {
+            NotificationManagerCompat.from(c).cancel(id);
+        } catch (RuntimeException ignored) {
+            // nothing to remove
         }
     }
 

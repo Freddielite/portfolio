@@ -84,4 +84,6 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Phone alerts (Android 13 and newer ask before showing notifications). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Lets the app ask Android to run its alert checks in the background without battery limits. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 </manifest>

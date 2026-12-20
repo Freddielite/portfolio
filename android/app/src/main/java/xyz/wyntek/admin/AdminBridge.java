@@ -1,11 +1,13 @@
 package xyz.wyntek.admin;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
+import android.os.PowerManager;
 import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.util.Base64;
@@ -150,11 +152,21 @@ public class AdminBridge extends Plugin {
         out.put("deploys", p.getBoolean("deploys", true));
         out.put("sends", p.getBoolean("sends", true));
         out.put("runs", p.getBoolean("runs", true));
+        out.put("pushes", p.getBoolean("pushes", true));
+        out.put("unrestricted", unrestricted());
         out.put("lastCheck", p.getLong("lastCheck", 0));
         out.put("lastTry", p.getLong("lastTry", 0));
         out.put("lastError", p.getString("lastError", null));
         out.put("permission", permission());
         return out;
+    }
+
+    // True when Android lets this app work in the background without limits. With the usual
+    // battery saving on, Android can hold back the 15-minute checks for a long time.
+    private boolean unrestricted() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        PowerManager pm = (PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+        return pm == null || pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
     }
 
     private String permission() {
@@ -201,13 +213,13 @@ public class AdminBridge extends Plugin {
             return;
         }
         Alerts.enable(getContext(), base, id, token,
-            call.getBoolean("health", true), call.getBoolean("subscribers", true), call.getBoolean("deploys", true), call.getBoolean("sends", true), call.getBoolean("runs", true));
+            call.getBoolean("health", true), call.getBoolean("subscribers", true), call.getBoolean("deploys", true), call.getBoolean("sends", true), call.getBoolean("runs", true), call.getBoolean("pushes", true));
         call.resolve(alertsState());
     }
 
     @PluginMethod
     public void alertsSetKinds(PluginCall call) {
-        Alerts.setKinds(getContext(), call.getBoolean("health"), call.getBoolean("subscribers"), call.getBoolean("deploys"), call.getBoolean("sends"), call.getBoolean("runs"));
+        Alerts.setKinds(getContext(), call.getBoolean("health"), call.getBoolean("subscribers"), call.getBoolean("deploys"), call.getBoolean("sends"), call.getBoolean("runs"), call.getBoolean("pushes"));
         call.resolve(alertsState());
     }
 
@@ -229,6 +241,31 @@ public class AdminBridge extends Plugin {
         Alerts.notify(getContext(), Alerts.CH_HEALTH, Alerts.ID_TEST, "Alerts are working",
             "This is how alerts from your admin will look. Tap to open the Overview.", null, Alerts.link(getContext(), "#overview"));
         call.resolve(alertsState());
+    }
+
+    // Asks Android to let the app run in the background. Falls back to the list of battery
+    // settings, then to the app's own settings, if the phone does not offer the direct question.
+    @PluginMethod
+    public void openBatterySettings(PluginCall call) {
+        String pkg = getContext().getPackageName();
+        Intent[] tries = Build.VERSION.SDK_INT < 23 ? new Intent[] {
+            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)),
+        } : new Intent[] {
+            new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pkg)),
+            new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+            new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg)),
+        };
+        for (Intent i : tries) {
+            try {
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(i);
+                call.resolve();
+                return;
+            } catch (RuntimeException ignored) {
+                // this phone does not have that screen: try the next one
+            }
+        }
+        call.reject("Could not open the battery settings.");
     }
 
     @PluginMethod

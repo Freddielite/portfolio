@@ -12,7 +12,8 @@ import { hashToken, newId, newToken, readAlertDevices, readAlertDevicesCached, r
 //        -> what the phone compares with its last check: monitors from Pulse,
 //           the newest signups and the number of subscribers from Wynmail, emailed posts that
 //           are stuck or did not fully go out, the commit the live site runs, and which repos
-//           have a passing or failing latest push (`ci`, the same data as the Repos screen).
+//           have a passing or failing latest push (`ci`, the same data as the Repos screen),
+//           and which pushes are running right now (`ciRunning`).
 //   POST /api/admin/alerts?step=forget  (same header) this phone turned alerts off
 //
 // Called from the admin (signed in):
@@ -160,7 +161,7 @@ export default async function handler(req, res) {
     if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
     const s = await settings().catch(() => ({}))
     const [p, w, sn, rc] = await Promise.all([pulse(s), signups(), stuckSends(), repoChecks()])
-    return res.status(200).json({ at: new Date().toISOString(), ...p, pulseReason: p.reason, ...w, wynmailReason: w.reason, sends: sn.sends, sendsReason: sn.reason, ci: rc.ci, ciReason: rc.reason, build: build() })
+    return res.status(200).json({ at: new Date().toISOString(), ...p, pulseReason: p.reason, ...w, wynmailReason: w.reason, sends: sn.sends, sendsReason: sn.reason, ci: rc.ci, ciRunning: rc.running, ciReason: rc.reason, build: build() })
   }
 
   // ---- the admin, signed in

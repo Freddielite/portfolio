@@ -19,6 +19,8 @@
     <string name="channel_sends">Emails that did not go out</string>
     <string name="channel_sends_desc">A post you emailed is stuck or some emails failed</string>
     <string name="channel_runs">Repo checks</string>
-    <string name="channel_runs_desc">The latest push of a repo fails its checks, or passes again</string>
+    <string name="channel_runs_desc">A push fails its checks, or is fixed</string>
+    <string name="channel_pushes">Pushes</string>
+    <string name="channel_pushes_desc">A push starts its checks, or passes them</string>
     <string name="widget_description">Your sites\' health, subscribers, and emails that need a retry</string>
 </resources>

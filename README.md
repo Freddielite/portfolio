@@ -33,6 +33,15 @@ Web-only change: deploy as usual, no APK rebuild needed. It sits under **More, I
 - **GitHub requests.** Opening the library costs about 8 requests (one for the branch, one for the file list, one per content file), the picker 2. A delete costs 4 more. It uses the admin's normal saving token.
 - **Where the code is.** `api/_lib/imageLibrary.js` (the rules), `api/_lib/github.js` (`listTree`, `deleteFiles`), the `GET` and `delete` parts of `api/admin/upload.js` (no new serverless function), `admin/sections/Images.jsx`, `admin/ImageLibraryPicker.jsx`.
 
+## Push alerts and background checks (APK 1.4, Dec 2026)
+
+**Needs the APK rebuilt** (the phone decides what to announce). Version 2.1.0 of the site, APK 1.4. After installing the new APK, open Overview, Phone alerts and turn alerts on again: a reinstall (and above all an uninstall first) clears the app's settings, so alerts stay off until you do.
+
+- **A notice for every push.** Besides "checks failed" and "passing again", the phone now says when a push's checks are **running** and when the push **passed**. They share one notification per repo, so "running" is replaced by "passed" (or by "checks failed", which keeps its loud channel). A new switch, "A push starts, or passes its checks", turns the running and passed notices off without touching the failure alerts. They arrive on their own quiet channel, "Pushes" (Android settings, Notifications, Pushes, if you want sound).
+- **What it cannot do.** The app still checks about every 15 minutes: a short run can finish between two checks, so you then get "passed" or "checks failed" late and never "running". For notices the second a run starts, GitHub would have to push to the phone (Firebase or ntfy), which needs a push service set up. Repos with no checks at all have nothing to report.
+- **Why alerts were silent.** Android holds back background work while the phone is idle, and phone makers (Infinix, Tecno, Xiaomi and others) hold it back harder. Phone alerts now shows an **Allow background** button that asks Android to let the app run, and a red note when the last check was more than an hour ago. Also allow auto-start for the app and lock it in the recent apps list on those phones.
+- **Where the code is.** Server: `phoneCi` in `api/_lib/githubMonitor.js` (new `running` list, sent as `ciRunning` by `api/admin/alerts.js`; the old `ci` list is unchanged, so APK 1.3 keeps working). App: `RunAlerts.java` (the decision), `AlertWorker.java`, `Alerts.java` (new channel and switch), `AdminBridge.java` (`openBatterySettings`, `unrestricted`), the new `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` permission. Web: `admin/sections/PhoneAlertsCard.jsx`, `admin/native.js`.
+
 ## Repo alerts and a failing-repos note (APK 1.3, Nov 2026)
 
 **Needs the APK rebuilt** (the phone decides what to announce, so a new kind of alert is new Android code). No new token permissions: it reads the same data as the Repos screen.

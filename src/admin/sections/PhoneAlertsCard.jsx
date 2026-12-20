@@ -6,11 +6,11 @@ import { deviceLabel } from '../passkeys.js'
 import { agoText } from '../cache.js'
 import {
   alertsCheckNow, alertsDisable, alertsEnable, alertsSetKinds, alertsStatus, alertsTest, isNative,
-  openNotificationSettings, requestNotifications,
+  openBatterySettings, openNotificationSettings, requestNotifications,
 } from '../native.js'
 
 // Overview card: alerts on this phone ("Kall Konnect is down", "New subscriber",
-// "Site finished rebuilding"). The Android app checks about every 15 minutes,
+// "Site finished rebuilding", "site: push is running / passed / checks failed"). The Android app checks about every 15 minutes,
 // also while the admin is closed. In a browser the card only lists the phones
 // that get alerts, so a lost phone can be cut off from here.
 
@@ -19,7 +19,8 @@ const KINDS = [
   { key: 'subscribers', label: 'Someone subscribes' },
   { key: 'deploys', label: 'The site finished rebuilding' },
   { key: 'sends', label: 'An emailed post is stuck or did not fully go out' },
-  { key: 'runs', label: 'A repo’s checks fail, or pass again' },
+  { key: 'runs', label: 'A push fails its checks, or is fixed' },
+  { key: 'pushes', label: 'A push starts, or passes its checks' },
 ]
 
 async function api(step, payload) {
@@ -62,7 +63,7 @@ export default function PhoneAlertsCard() {
         return
       }
       registered = await api('register', { label: deviceLabel() })
-      state = await alertsEnable({ base: window.location.origin, id: registered.id, token: registered.token, health: true, subscribers: true, deploys: true, sends: true, runs: true })
+      state = await alertsEnable({ base: window.location.origin, id: registered.id, token: registered.token, health: true, subscribers: true, deploys: true, sends: true, runs: true, pushes: true })
       setPhone(state)
       setDevices(registered.devices)
       toast('Alerts are on for this phone')
@@ -120,6 +121,11 @@ export default function PhoneAlertsCard() {
   // In a browser, only worth showing when some phone gets alerts.
   if (!native && !others.length) return null
 
+  // The app checks about every 15 minutes. Long silence means Android (or the phone maker's
+  // battery saver) is holding the checks back, which is the usual reason alerts never arrive.
+  const stale = on && phone?.lastCheck > 0 && Date.now() - phone.lastCheck > 60 * 60 * 1000
+  const limited = on && phone?.unrestricted === false
+
   const when = phone?.lastCheck
     ? `Last checked ${agoText(phone.lastCheck)}.`
     : on
@@ -133,7 +139,7 @@ export default function PhoneAlertsCard() {
           <h2 className="admin-card-title">Phone alerts</h2>
           <p className="admin-hint">
             {native
-              ? 'Notifications when a site goes down, someone subscribes or the site finishes rebuilding. Checked about every 15 minutes, sometimes later while the phone is idle.'
+              ? 'Notifications when a site goes down, someone subscribes, the site finishes rebuilding, or a push starts, passes or fails. Checked about every 15 minutes, sometimes later while the phone is idle.'
               : 'Phones that get alerts from the Android app.'}
           </p>
         </div>
@@ -177,6 +183,19 @@ export default function PhoneAlertsCard() {
             <div className="admin-note-row">
               <p className="admin-error">Alerts are on, but Android is blocking this app’s notifications, so you won’t see them.</p>
               <button type="button" className="admin-link" onClick={openNotificationSettings}>Open settings</button>
+            </div>
+          )}
+          {(limited || stale) && (
+            <div className="admin-note-row">
+              <p className={stale ? 'admin-error' : 'admin-hint'}>
+                {stale
+                  ? `The last check was ${agoText(phone.lastCheck)}, so Android is probably holding the checks back and alerts will arrive late or not at all. `
+                  : 'Your phone’s battery saver can hold the checks back while it is idle, so alerts arrive late or not at all. '}
+                Allow this app to run in the background. On Infinix, Tecno, Xiaomi and some other phones also allow auto-start for it and lock it in the recent apps list.
+              </p>
+              {limited && (
+                <button type="button" className="admin-link" onClick={openBatterySettings}>Allow background</button>
+              )}
             </div>
           )}
           <div className="admin-native-settings">

@@ -501,5 +501,14 @@ export function phoneCi(result) {
         sha: r.reason?.runId ? `run${r.reason.runId}-${r.reason.attempt}` : r.commits[0]?.sha || '',
         message: r.reason ? `${r.reason.name} failed` : r.commits[0]?.message || '',
       })),
+    // Pushes whose checks are running right now. Kept apart from `ci` so an older app, which
+    // does not know about them, keeps remembering the last clear state of each repo.
+    running: result.repos
+      .filter((r) => r.ci === 'running' && r.commits[0]?.sha)
+      .map((r) => ({
+        repo: r.fullName,
+        sha: r.commits[0].sha,
+        message: r.commits[0].message || '',
+      })),
   }
 }

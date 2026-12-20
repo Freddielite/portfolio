@@ -331,6 +331,8 @@ export async function alertsStatus() {
 // background the app, which must not lock it.
 export const requestNotifications = () => quiet(60000, () => askPhone('requestNotifications'))
 export const openNotificationSettings = () => quiet(300000, () => askPhone('openNotificationSettings'))
+// APK 1.4 and newer: Android's "let this app run in the background" question.
+export const openBatterySettings = () => quiet(300000, () => askPhone('openBatterySettings'))
 export const alertsEnable = (options) => askPhone('alertsEnable', options)
 export const alertsSetKinds = (kinds) => askPhone('alertsSetKinds', kinds)
 export const alertsDisable = () => askPhone('alertsDisable')
